@@ -82,6 +82,9 @@ class SkillExecutor:
             except ProviderError as e:
                 result.errors = [str(e)]
                 break
+            except Exception as e:  # SDK auth/config/network errors: record them, don't crash the run
+                result.errors = [f"{self.provider.name} error: {type(e).__name__}: {e}"]
+                break
             result.input_tokens += completion.input_tokens
             result.output_tokens += completion.output_tokens
             result.model = completion.model or result.model
@@ -92,7 +95,11 @@ class SkillExecutor:
             except OutputParseError as e:
                 outputs, errors = {}, [str(e)]
             if not errors:
-                result.status, result.outputs, result.errors = "success", outputs, []
+                # Keep declared outputs only: an extra key (e.g. "source_code") must never
+                # overwrite a user input or another skill's output downstream.
+                declared = {o.name for o in m.outputs}
+                result.outputs = {k: v for k, v in outputs.items() if k in declared}
+                result.status, result.errors = "success", []
                 break
             result.errors = errors
             # Repair attempt: show the model exactly what failed validation.

@@ -11,6 +11,7 @@ available from the user or an upstream step before anything runs.
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Callable
@@ -26,10 +27,30 @@ if TYPE_CHECKING:
 
 CLAUSE_SPLIT = re.compile(r",|;|\band then\b|\bthen\b|\band\b|\balso\b|\bplus\b", re.I)
 MIN_CLAUSE_SEMANTIC = 0.35  # a clause must match a skill at least this well to add it
+# A goal whose best hybrid score is below MIN_GOAL_SCORE is treated as "no skill fits" instead of
+# running the nearest skill anyway. Measured on the bundled library: every eval query's top hit
+# scores >= 0.209 and clearly unrelated goals score <= 0.122; 0.15-0.25 is a gray zone (warned).
+MIN_GOAL_SCORE = float(os.environ.get("SKILLOS_MIN_SCORE", 0.15))
+WEAK_GOAL_SCORE = 0.25
 
 
 class PlanError(Exception):
     pass
+
+
+class NoMatchingSkillError(PlanError):
+    def __init__(self, goal: str, nearest: list[tuple[str, float]]):
+        self.goal, self.nearest = goal, nearest
+        near = ", ".join(f"{n} ({s:.2f})" for n, s in nearest) or "none"
+        super().__init__(
+            f"no skill matches this goal well enough (minimum score {MIN_GOAL_SCORE:.2f}; nearest: {near}). "
+            "Rephrase the goal, name skills with `skillos compose`, or add a skill for it."
+        )
+
+
+def _match_reason(prefix: str, score: float) -> str:
+    weak = " - weak match, check it fits" if score < WEAK_GOAL_SCORE else ""
+    return f"{prefix} (score {score:.2f}{weak})"
 
 
 @dataclass
@@ -94,21 +115,24 @@ class Planner:
         """Split the goal into clauses; each clause contributes its best-matching skill."""
         assert self.retriever is not None
         chosen: dict[str, str] = {}
-        best = self.retriever.search(goal, k=1)
-        if best:
-            chosen[best[0].name] = f"best match for the whole goal (score {best[0].score:.2f})"
+        best = self.retriever.search(goal, k=3)
+        if not best or best[0].score < MIN_GOAL_SCORE:
+            raise NoMatchingSkillError(goal, [(h.name, h.score) for h in best])
+        chosen[best[0].name] = _match_reason("best match for the whole goal", best[0].score)
         clauses = [c.strip() for c in CLAUSE_SPLIT.split(goal) if len(query_terms(c)) >= 2]
         if len(clauses) > 1:
             for clause in clauses:
                 hits = self.retriever.search(clause, k=1)
                 if hits and hits[0].semantic >= MIN_CLAUSE_SEMANTIC and hits[0].name not in chosen:
-                    chosen[hits[0].name] = f'matches "{clause}" (score {hits[0].score:.2f})'
+                    chosen[hits[0].name] = _match_reason(f'matches "{clause}"', hits[0].score)
         return list(chosen.items())[:max_skills]
 
     def _select_llm(self, goal: str, max_skills: int) -> list[tuple[str, str]]:
         """LLM picks from retrieved candidates using metadata only (instructions never loaded)."""
         assert self.retriever is not None and self.provider is not None
         candidates = self.retriever.search(goal, k=8)
+        if not candidates or candidates[0].score < MIN_GOAL_SCORE:
+            raise NoMatchingSkillError(goal, [(h.name, h.score) for h in candidates[:3]])
         cards = []
         for h in candidates:
             m = self.registry.get(h.name).metadata  # type: ignore[union-attr]
@@ -142,7 +166,17 @@ class Planner:
         return [(n, why) for n in names]
 
     # ---- DAG construction ---------------------------------------------------------
-    def build(self, goal: str, selected: list[tuple[str, str]], provided_inputs: set[str], resolve_deps: bool = True) -> Plan:
+    def build(
+        self,
+        goal: str,
+        selected: list[tuple[str, str]],
+        provided_inputs: set[str],
+        resolve_deps: bool = True,
+        pinned: dict[str, Skill] | None = None,
+    ) -> Plan:
+        """Resolve dependencies, order steps and check inputs. `pinned` overrides the latest
+        version of a skill (e.g. `run code-review@1.0`), for its contract as well as its execution."""
+        pinned = pinned or {}
         skills: dict[str, Skill] = {}
         reasons: dict[str, str] = {}
         issues: list[str] = []
@@ -154,7 +188,7 @@ class Planner:
                 return
             if name in skills:
                 return
-            skill = self.registry.get(name)
+            skill = pinned.get(name) or self.registry.get(name)
             if skill is None:
                 issues.append(f"skill '{name}' is not registered" + (f" (required by {chain[-1]})" if chain else ""))
                 return

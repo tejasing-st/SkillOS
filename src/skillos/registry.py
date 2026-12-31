@@ -134,6 +134,24 @@ class Registry:
             self.conn.execute(
                 f"CREATE VIRTUAL TABLE IF NOT EXISTS vec_reps USING vec0(embedding float[{embedder.dim}] distance_metric=cosine)"
             )
+            self._sync_vec()
+
+    def _sync_vec(self) -> None:
+        """Backfill vec_reps from the stored blobs if they drifted apart.
+
+        Happens when a library was built where sqlite-vec could not load (numpy fallback)
+        and is later opened where it can: without this, semantic search would return nothing.
+        """
+        n_reps = self.conn.execute("SELECT COUNT(*) FROM reps").fetchone()[0]
+        n_vec = self.conn.execute("SELECT COUNT(*) FROM vec_reps").fetchone()[0]
+        if n_reps == n_vec:
+            return
+        with self.conn:
+            self.conn.execute("DELETE FROM vec_reps")
+            self.conn.executemany(
+                "INSERT INTO vec_reps(rowid, embedding) VALUES (?, ?)",
+                self.conn.execute("SELECT id, embedding FROM reps").fetchall(),
+            )
 
     # ---- writes ----------------------------------------------------------------
     def add(self, skill: Skill, embedder: "Embedder") -> AddResult:

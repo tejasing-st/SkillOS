@@ -78,6 +78,12 @@ class AnthropicProvider:
             raise ProviderError(f"Anthropic API error {e.status_code}: {e.message}") from e
         except a.APIConnectionError as e:
             raise ProviderError(f"cannot reach the Anthropic API: {e}") from e
+        except TypeError as e:
+            if "authentication" in str(e).lower():  # raised by the SDK when no credentials exist
+                raise ProviderError(
+                    "no Anthropic credentials found: run `ant auth login` or set ANTHROPIC_API_KEY"
+                ) from e
+            raise
         if msg.stop_reason == "refusal":
             raise ProviderError("the model declined this request (stop_reason=refusal)")
         text = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
@@ -164,10 +170,13 @@ def resolve_provider_name(name: str) -> str:
 
 def get_provider(name: str = "auto", model: str | None = None) -> Provider:
     resolved = resolve_provider_name(name)
-    if resolved == "anthropic":
-        return AnthropicProvider(model)
-    if resolved == "openai":
-        return OpenAIProvider(model)
-    if resolved == "mock":
-        return MockProvider(model)
-    raise ProviderError(f"unknown provider {name!r}; choose from {', '.join(PROVIDERS)}")
+    factories = {"anthropic": AnthropicProvider, "openai": OpenAIProvider, "mock": MockProvider}
+    if resolved not in factories:
+        raise ProviderError(f"unknown provider {name!r}; choose from {', '.join(PROVIDERS)}")
+    try:
+        return factories[resolved](model)
+    except ProviderError:
+        raise
+    except Exception as e:  # e.g. the OpenAI client refuses to start without OPENAI_API_KEY
+        hint = {"anthropic": "run `ant auth login` or set ANTHROPIC_API_KEY", "openai": "set OPENAI_API_KEY"}
+        raise ProviderError(f"could not start the {resolved} provider ({e}); {hint.get(resolved, '')}") from e

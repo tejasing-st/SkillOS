@@ -54,7 +54,9 @@ def check_outputs(meta: SkillMetadata, outputs: Any) -> list[str]:
     errors = []
     for spec in meta.outputs:
         val = outputs.get(spec.name)
-        if val in (None, "", [], {}):
+        # An empty list or object is a real answer ("no vulnerabilities found"); only a missing
+        # value, or blank markdown, means the skill did not produce the output.
+        if val is None or (isinstance(val, str) and not val.strip()):
             if spec.required:
                 errors.append(f"required output '{spec.name}' is missing or empty")
             continue

@@ -75,7 +75,10 @@ def _gather_inputs(s: Settings, input_path: Optional[Path], text: Optional[str],
 
     inputs: dict[str, Any] = {}
     if input_path is not None:
-        loaded = load_path(input_path, s.max_file_bytes, s.max_input_chars)
+        try:
+            loaded = load_path(input_path, s.max_file_bytes, s.max_input_chars)
+        except (FileNotFoundError, PermissionError) as e:
+            _fail(str(e))
         if not loaded.files:
             _fail(f"no readable text files found under {input_path}")
         err.print(f"[dim]Read {len(loaded.files)} file(s), {loaded.chars:,} chars from {input_path} (read-only) -> '{bind_to}'[/]")
@@ -95,9 +98,15 @@ def _gather_inputs(s: Settings, input_path: Optional[Path], text: Optional[str],
 
 
 def _confirm_send(provider, inputs: dict[str, Any], yes: bool) -> None:
-    if yes or provider.name == "mock" or not sys.stdin.isatty():
+    """Input leaves the machine only after an explicit yes: a prompt, or --yes when non-interactive."""
+    if yes or provider.name == "mock" or not inputs:
         return
     chars = sum(len(v) if isinstance(v, str) else len(json.dumps(v)) for v in inputs.values())
+    if not sys.stdin.isatty():
+        _fail(
+            f"this would send ~{chars:,} chars of input to {provider.name} ({provider.model}). "
+            "In a non-interactive shell, pass --yes to confirm."
+        )
     if not typer.confirm(f"Send ~{chars:,} chars of input to {provider.name} ({provider.model})?", default=True):
         raise typer.Exit(1)
 
@@ -174,7 +183,22 @@ def _execute_plan(s: Settings, reg, plan, inputs, provider_name, model, yes, out
         for e in res.errors:
             err.print(f"         [red]{e}[/]")
 
-    run = Planner(reg).run(plan, inputs, executor, run_id=run_id, on_step=on_step)
+    done: list = []
+
+    def on_step_and_save(step, res):
+        on_step(step, res)
+        if res is not None:  # save after every step, so a crash or Ctrl-C keeps finished work
+            done.append(res)
+            _write_report(s, run_id, plan.goal, done)
+
+    try:
+        run = Planner(reg).run(plan, inputs, executor, run_id=run_id, on_step=on_step_and_save)
+    except BaseException:
+        if status_ctx["status"] is not None:
+            status_ctx["status"].__exit__(None, None, None)
+        if done:
+            err.print(f"[yellow]Interrupted. Finished steps saved to {s.runs_dir / run_id / 'report.md'}[/]")
+        raise
     report = _write_report(s, run_id, plan.goal, run.results)
     if out:
         out.write_text(report.read_text(encoding="utf-8"), encoding="utf-8")
@@ -413,25 +437,29 @@ def run(
     inputs = _gather_inputs(s, input, text, bind, param)
     if not inputs and skill.metadata.required_inputs:
         _fail(f"{skill.name} needs input: {', '.join(skill.metadata.required_inputs)}. Use --input PATH, --text or --param.")
-    planner = Planner(reg)
-    plan = planner.build(f"run {skill.metadata.ref}", [(skill.name, "requested")], set(inputs), resolve_deps=not no_deps)
-    if "@" in ref:  # honor the pinned version
-        for step in plan.steps:
-            if step.name == skill.name:
-                step.skill = skill
+    pinned = {skill.name: skill} if "@" in ref else None
+    plan = Planner(reg).build(
+        f"run {skill.metadata.ref}", [(skill.name, "requested")], set(inputs), resolve_deps=not no_deps, pinned=pinned
+    )
     _execute_plan(s, reg, plan, inputs, provider, model, yes, out, as_json)
 
 
 def _plan_for_goal(s: Settings, reg, goal: str, provided: set[str], planner_kind: str, max_skills: int, provider_name: str, model):
-    from .runtime.planner import Planner
-    from .runtime.providers import get_provider
+    from .runtime.planner import NoMatchingSkillError, Planner
+    from .runtime.providers import ProviderError, get_provider
 
-    provider = get_provider(provider_name, model) if planner_kind == "llm" else None
+    try:
+        provider = get_provider(provider_name, model) if planner_kind == "llm" else None
+    except ProviderError as e:
+        _fail(str(e))
     if planner_kind == "llm" and provider is not None and provider.name == "mock":
         err.print("[yellow]LLM planner needs a real provider; falling back to heuristic selection.[/]")
         planner_kind = "heuristic"
     planner = Planner(reg, _retriever(s, reg), provider)
-    selected = planner.select(goal, max_skills=max_skills, strategy=planner_kind)
+    try:
+        selected = planner.select(goal, max_skills=max_skills, strategy=planner_kind)
+    except NoMatchingSkillError as e:
+        _fail(str(e))
     if not selected:
         _fail("no relevant skills found for this goal")
     return planner.build(goal, selected, provided)
