@@ -1,0 +1,20 @@
+name: codebase-exploration
+version: "1.0"
+description: >
+  Explores an unfamiliar repository and maps its structure: modules, entry points,
+  key abstractions, data flow and external dependencies, so others can navigate it quickly.
+capabilities:
+  - repository_mapping
+  - dependency_discovery
+  - code_navigation
+  - onboarding
+inputs:
+  - name: source_code
+outputs:
+  - name: repository_map
+    description: Markdown map of directories/modules and what each is responsible for.
+  - name: module_summary
+    description: Entry points, core abstractions, data flow and external dependencies.
+dependencies: []
+tags: [onboarding, exploration, understanding]
+permissions: [read_files]

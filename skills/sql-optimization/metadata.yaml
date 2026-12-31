@@ -1,0 +1,22 @@
+name: sql-optimization
+version: "1.0"
+description: >
+  Optimizes slow SQL queries: rewrites them, proposes indexes, and explains execution-plan
+  issues such as full scans, bad joins and N+1 access patterns.
+capabilities:
+  - query_optimization
+  - index_design
+  - database_performance
+inputs:
+  - name: sql_query
+  - name: schema
+    required: false
+    description: Table definitions and existing indexes, if known.
+outputs:
+  - name: optimized_query
+    description: The rewritten SQL in a fenced code block, plus any DDL for new indexes.
+  - name: explanation
+    description: Why the original is slow and why the rewrite is faster.
+dependencies: []
+tags: [database, sql, performance]
+permissions: [read_files]

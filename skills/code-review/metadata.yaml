@@ -1,0 +1,31 @@
+name: code-review
+version: "1.0"
+description: >
+  Reviews source code for bugs, maintainability, security vulnerabilities and
+  performance issues, and returns a prioritized report with concrete fixes.
+capabilities:
+  - code_analysis
+  - security_review
+  - bug_detection
+  - quality_assessment
+  - performance_review
+inputs:
+  - name: source_code
+    description: The files to review.
+  - name: programming_language
+    required: false
+  - name: focus
+    description: Optional emphasis, e.g. "performance and maintainability".
+    required: false
+outputs:
+  - name: review_report
+    description: Markdown review grouped by severity.
+  - name: severity_classification
+    type: object
+    description: Count of findings per severity, e.g. {"critical":0,"high":2,"medium":3,"low":1}.
+  - name: recommendations
+    type: list
+    description: Ordered list of the most valuable fixes.
+dependencies: []
+tags: [development, security, quality, review]
+permissions: [read_files]

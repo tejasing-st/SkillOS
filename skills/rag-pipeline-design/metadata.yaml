@@ -1,0 +1,21 @@
+name: rag-pipeline-design
+version: "1.0"
+description: >
+  Designs retrieval-augmented generation (RAG) pipelines: document ingestion, chunking,
+  embeddings, vector store, hybrid retrieval, reranking, prompting and evaluation.
+capabilities:
+  - rag_design
+  - retrieval_system_design
+  - llm_application_architecture
+  - evaluation_design
+inputs:
+  - name: requirements
+    description: Use case, data sources, scale, latency and quality constraints.
+outputs:
+  - name: pipeline_design
+  - name: component_choices
+    type: object
+    description: Chosen option per component, e.g. {"chunking":"...", "embedding_model":"...", "vector_store":"..."}.
+dependencies: []
+tags: [ai, rag, llm, search, architecture]
+permissions: []

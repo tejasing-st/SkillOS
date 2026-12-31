@@ -1,0 +1,22 @@
+name: architecture-analysis
+version: "1.0"
+description: >
+  Analyzes the architecture of a codebase: identifies patterns, layering, coupling,
+  cohesion and design problems, and recommends structural improvements.
+capabilities:
+  - architecture_review
+  - design_pattern_detection
+  - coupling_analysis
+  - technical_debt_assessment
+inputs:
+  - name: source_code
+  - name: repository_map
+    description: Produced by codebase-exploration.
+outputs:
+  - name: architecture_report
+  - name: design_issues
+    type: list
+    description: One-line architectural problems, most impactful first.
+dependencies: [codebase-exploration]
+tags: [architecture, design, technical-debt]
+permissions: [read_files]

@@ -1,0 +1,25 @@
+name: documentation-generator
+version: "1.0"
+description: >
+  Generates clear technical documentation: architecture overviews, module guides, usage
+  instructions and recommendations, written for engineers joining the project.
+capabilities:
+  - documentation_writing
+  - technical_writing
+  - architecture_documentation
+inputs:
+  - name: source_code
+  - name: architecture_report
+    required: false
+  - name: design_issues
+    required: false
+  - name: review_report
+    required: false
+  - name: repository_map
+    required: false
+outputs:
+  - name: documentation
+    description: A complete markdown document.
+dependencies: []
+tags: [documentation, writing, onboarding]
+permissions: [read_files]

@@ -1,0 +1,22 @@
+name: refactoring-assistant
+version: "1.0"
+description: >
+  Plans and performs safe, incremental refactorings that improve readability and
+  structure without changing behavior: extract function, remove duplication, simplify
+  conditionals, clarify names.
+capabilities:
+  - refactoring
+  - code_simplification
+  - maintainability_improvement
+inputs:
+  - name: source_code
+  - name: review_report
+    required: false
+outputs:
+  - name: refactoring_plan
+    description: Ordered, behavior-preserving steps with rationale and risk.
+  - name: refactored_code
+    description: Changed code in fenced blocks with file paths.
+dependencies: []
+tags: [refactoring, maintainability, clean-code]
+permissions: [read_files]

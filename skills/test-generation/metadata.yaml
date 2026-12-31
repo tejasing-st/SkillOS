@@ -1,0 +1,22 @@
+name: test-generation
+version: "1.0"
+description: >
+  Generates unit and integration tests for source code, covering happy paths, edge
+  cases and failure modes, using the project's existing test framework and conventions.
+capabilities:
+  - test_generation
+  - unit_testing
+  - edge_case_analysis
+inputs:
+  - name: source_code
+  - name: review_report
+    required: false
+    description: Findings from code-review; add regression tests for them.
+outputs:
+  - name: test_plan
+    description: Markdown list of behaviors to test and why.
+  - name: test_code
+    description: Ready-to-run test files in fenced code blocks with file paths.
+dependencies: []
+tags: [testing, quality, development]
+permissions: [read_files]

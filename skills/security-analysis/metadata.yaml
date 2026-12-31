@@ -1,0 +1,24 @@
+name: security-analysis
+version: "1.0"
+description: >
+  Audits an application or repository for security vulnerabilities such as injection,
+  broken authentication, secret leakage, insecure dependencies and unsafe file handling,
+  mapped to OWASP categories with exploit scenarios and remediations.
+capabilities:
+  - security_review
+  - vulnerability_detection
+  - threat_modeling
+  - secret_detection
+inputs:
+  - name: source_code
+outputs:
+  - name: security_report
+  - name: vulnerabilities
+    type: list
+    description: One entry per vulnerability, each a short "SEVERITY - location - issue" string.
+  - name: risk_summary
+    type: object
+    description: Counts per severity plus an overall risk rating (low|medium|high|critical).
+dependencies: []
+tags: [security, appsec, owasp, audit]
+permissions: [read_files]

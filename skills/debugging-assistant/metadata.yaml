@@ -1,0 +1,21 @@
+name: debugging-assistant
+version: "1.0"
+description: >
+  Diagnoses bugs from error messages, stack traces, logs and code: forms hypotheses,
+  narrows down the root cause and proposes a fix plus a regression test.
+capabilities:
+  - debugging
+  - root_cause_analysis
+  - stack_trace_analysis
+inputs:
+  - name: error_description
+    description: Error message, stack trace, logs or a description of wrong behavior.
+  - name: source_code
+    required: false
+outputs:
+  - name: root_cause_analysis
+  - name: fix_suggestions
+    type: list
+dependencies: []
+tags: [debugging, troubleshooting, incidents]
+permissions: [read_files]

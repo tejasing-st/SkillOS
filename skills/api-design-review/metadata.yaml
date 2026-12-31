@@ -1,0 +1,19 @@
+name: api-design-review
+version: "1.0"
+description: >
+  Reviews REST or RPC API designs and OpenAPI specs for consistency, naming, versioning,
+  error handling, pagination, idempotency and backward compatibility.
+capabilities:
+  - api_review
+  - interface_design
+  - backward_compatibility
+inputs:
+  - name: api_spec
+    description: OpenAPI/Swagger file, route definitions or a prose API description.
+outputs:
+  - name: api_review
+  - name: recommendations
+    type: list
+dependencies: []
+tags: [api, design, rest, review]
+permissions: [read_files]
