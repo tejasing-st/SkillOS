@@ -55,6 +55,9 @@ CREATE INDEX IF NOT EXISTS reps_skill ON reps(skill_id);
 """
 
 
+VEC_MAX_K = 4096  # sqlite-vec's KNN limit; larger libraries use the numpy scan
+
+
 class IndexMismatchError(Exception):
     pass
 
@@ -297,8 +300,8 @@ class Registry:
         ).fetchall()
         if not rows:
             return []
-        if self.vec_enabled:
-            total = self.conn.execute("SELECT COUNT(*) FROM reps").fetchone()[0]
+        total = self.conn.execute("SELECT COUNT(*) FROM reps").fetchone()[0]
+        if self.vec_enabled and total <= VEC_MAX_K:
             knn = self.conn.execute(
                 "SELECT rowid, distance FROM vec_reps WHERE embedding MATCH ? AND k = ?", (q.tobytes(), total)
             ).fetchall()

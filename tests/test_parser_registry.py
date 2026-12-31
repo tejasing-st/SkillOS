@@ -72,3 +72,14 @@ def test_embedder_mismatch_requires_reindex(tmp_path, embedder):
         reg.rep_similarities(other.encode(["x"])[0], other)
     assert reg.reindex(other) == 1
     assert reg.rep_similarities(other.encode(["summarize"])[0], other)
+
+
+def test_large_library_falls_back_to_numpy_scan(registry, embedder, monkeypatch):
+    from skillos import registry as reg_mod
+
+    q = embedder.encode(["optimize sql"])[0]
+    via_vec = sorted(registry.rep_similarities(q, embedder))
+    monkeypatch.setattr(reg_mod, "VEC_MAX_K", 1)
+    via_numpy = sorted(registry.rep_similarities(q, embedder))
+    assert [r[:3] for r in via_vec] == [r[:3] for r in via_numpy]
+    assert all(abs(a[3] - b[3]) < 1e-4 for a, b in zip(via_vec, via_numpy))

@@ -312,7 +312,7 @@ own queries with `skillos eval --file my-queries.yaml`.
 | `SKILLOS_EMBEDDER` | `sentence-transformers` | Or `hashing` (fast, not semantic; for tests) |
 | `SKILLOS_EMBED_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Any sentence-transformers model; run `skillos reindex` after changing it |
 | `SKILLOS_ALPHA` / `_BETA` / `_GAMMA` | `0.55` / `0.25` / `0.20` | Hybrid ranking weights |
-| `SKILLOS_ANTHROPIC_MODEL` | `claude-opus-5-6` | Default Claude model |
+| `SKILLOS_ANTHROPIC_MODEL` | `claude-opus-5-6` | Default Claude model (requests use adaptive thinking and `effort`, so pick a current model) |
 | `SKILLOS_EFFORT` | `medium` | Claude effort level (`low` to `max`) |
 | `SKILLOS_OPENAI_MODEL` | `gpt-4o` | Default OpenAI model |
 
@@ -320,7 +320,7 @@ own queries with `skillos eval --file my-queries.yaml`.
 
 ```bash
 pip install -e ".[dev]"
-pytest -q                 # 26 tests; offline, use the hashing embedder and fake providers
+pytest -q                 # 27 tests; offline, use the hashing embedder and fake providers
 skillos eval -k 3         # retrieval quality with real embeddings
 ```
 
