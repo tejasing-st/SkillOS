@@ -254,22 +254,42 @@ Weights can be overridden with `SKILLOS_ALPHA`, `SKILLOS_BETA` and `SKILLOS_GAMM
   clause of the goal (split on commas, "and" and "then") that matches with semantic similarity ≥ 0.35.
 - `llm`: the LLM chooses from the top retrieved candidates, seeing only their metadata.
 
+If the best match for the whole goal scores below 0.15, SkillOS refuses and lists the nearest skills
+instead of running something irrelevant. Between 0.15 and 0.25 it runs, but marks the match as weak.
+On the bundled library every eval query's top hit scores at least 0.21 and clearly unrelated goals
+("translate this poem") score at most 0.12. The ranges overlap a little, so a weak match is worth a
+look. Change the cutoff with `SKILLOS_MIN_SCORE`.
+
 The planner then adds declared dependencies transitively, adds data-flow edges (a producer runs
 before its consumer), sorts topologically, reports cycles, and checks before running anything that
 every step's required inputs come from you or from an earlier step.
 
 **Execution and validation.** Each skill gets a system prompt containing its instructions and must
-return a JSON object with every declared output. The validator checks presence and type. If the
-response fails, it is sent back once with the exact validation errors for repair. If a step fails,
-only the steps that depend on it are skipped.
+return a JSON object with every declared output. The validator checks presence and type; an empty
+list or object is a valid answer (for example, "no vulnerabilities found"). If validation fails, the
+request is retried once with the exact validation errors added. Only declared outputs are passed to
+later steps, so a stray key can never overwrite your input. If a step fails, only the steps that depend
+on it are skipped. The report is saved after every step, so an error or Ctrl-C keeps finished work.
 
 **Security model.** A skill is instructions only. It gets no shell, no tools and no filesystem
-access. Its inputs are text that you explicitly supply. The input loader is read-only, skips likely
-secrets (`.env*`, `*.pem`, `*.key`, `id_rsa*`, `credentials*`, ...), symlinks, binaries and vendor
-folders (`node_modules`, `.venv`, `.git`, ...), enforces per-file and total size limits, and lists
-everything it skipped. Before sending input to a remote LLM, SkillOS asks for confirmation (`--yes`
-skips the prompt). Skills that request a permission the runtime does not grant are refused.
-**Note:** running a skill with `anthropic` or `openai` sends the selected files to that provider.
+access. Its inputs are text that you explicitly supply. The input loader is read-only and skips:
+
+- credential files by name: `.env*`, `.envrc`, keys and certificates (`*.pem`, `*.key`, `id_rsa*`, ...),
+  `service-account*.json`, `*.tfvars`, `*.tfstate`, `kubeconfig`, `.npmrc`, `.netrc`, `.git-credentials`;
+- data and config files whose names contain `secret`, `token`, `password` or `credential`
+  (source files such as `tokenizer.py` are still read);
+- everything under `secrets/`, `.ssh/`, `.aws/`, `.kube/`, `.gnupg/`, `.docker/`;
+- any file whose content holds a private key, an AWS, GitHub, Slack, Google, Anthropic or OpenAI key,
+  or a GCP service-account JSON;
+- symlinks, binaries and vendor folders (`node_modules`, `.venv`, `.git`, ...).
+
+It enforces per-file and total size limits and lists every skipped file. If the total limit drops
+files, the model is told which ones, so it does not present a partial view as complete. Before sending
+input to a remote LLM, SkillOS asks for confirmation. In scripts and CI there is nobody to ask, so pass
+`--yes`; without it the run stops. Skills that request a permission the runtime does not grant are refused.
+
+**Note:** running a skill with `anthropic` or `openai` sends the selected files to that provider. Pattern
+and content checks catch common credentials, not every possible secret: check what `--input` points at.
 
 **Observability.** Every execution appends a line to `~/.skillos/traces.jsonl`:
 
@@ -315,14 +335,28 @@ own queries with `skillos eval --file my-queries.yaml`.
 | `SKILLOS_ANTHROPIC_MODEL` | `claude-opus-5-6` | Default Claude model (requests use adaptive thinking and `effort`, so pick a current model) |
 | `SKILLOS_EFFORT` | `medium` | Claude effort level (`low` to `max`) |
 | `SKILLOS_OPENAI_MODEL` | `gpt-4o` | Default OpenAI model |
+| `SKILLOS_MIN_SCORE` | `0.15` | Goals whose best match scores lower are refused |
 
 ## Development
 
 ```bash
 pip install -e ".[dev]"
-pytest -q                 # 27 tests; offline, use the hashing embedder and fake providers
+pytest -q                 # 39 tests; offline, use the hashing embedder and fake providers
 skillos eval -k 3         # retrieval quality with real embeddings
 ```
+
+## Troubleshooting
+
+| Message | What to do |
+| --- | --- |
+| `no Anthropic credentials found` | Run `ant auth login`, or set `ANTHROPIC_API_KEY` |
+| `could not start the openai provider` | Set `OPENAI_API_KEY`, or use `--provider anthropic` |
+| `In a non-interactive shell, pass --yes` | Add `--yes` in scripts and CI to confirm sending input to the LLM |
+| `no skill matches this goal well enough` | Rephrase the goal, name skills with `skillos compose`, or add a skill |
+| `required input '...' is not provided` | Supply it with `-p name=value`, or `--text` for the primary input |
+| `index was built with ... run skillos reindex` | You changed `SKILLOS_EMBED_MODEL`; run `skillos reindex` |
+| `skipped ... (possible secret)` | Intended. Copy the non-secret parts elsewhere if the skill needs them |
+| Search ignores meaning (`semantic` is 0) | Run `skillos doctor`; check the model download and sqlite-vec |
 
 ## Roadmap
 
