@@ -1,0 +1,60 @@
+# Labeled retrieval evaluation set.
+# relevant: {skill: grade}  2 = the ideal skill, 1 = also genuinely useful.
+# Queries deliberately avoid copying skill names/descriptions to test semantic matching.
+
+- query: Find a skill that can help me identify security issues in a Python repository
+  relevant: {security-analysis: 2, code-review: 1}
+- query: check my web app for injection attacks and leaked passwords
+  relevant: {security-analysis: 2, code-review: 1}
+- query: is this login code safe against attackers?
+  relevant: {security-analysis: 2, code-review: 1}
+- query: Review this Python module for performance and maintainability
+  relevant: {code-review: 2, refactoring-assistant: 1}
+- query: give feedback on my pull request before I merge it
+  relevant: {code-review: 2}
+- query: spot bugs in this function
+  relevant: {code-review: 2, debugging-assistant: 1}
+- query: I just joined a team and need to understand how their repo is organized
+  relevant: {codebase-exploration: 2, documentation-generator: 1}
+- query: where are the entry points and main modules of this project
+  relevant: {codebase-exploration: 2}
+- query: I need to analyze an unfamiliar codebase and generate an architecture document
+  relevant: {architecture-analysis: 2, codebase-exploration: 2, documentation-generator: 2}
+- query: our modules are tangled together, find coupling problems and layering violations
+  relevant: {architecture-analysis: 2}
+- query: assess the technical debt in our system design
+  relevant: {architecture-analysis: 2, refactoring-assistant: 1}
+- query: write a README and onboarding guide for this service
+  relevant: {documentation-generator: 2}
+- query: produce docs explaining how the components fit together
+  relevant: {documentation-generator: 2, architecture-analysis: 1}
+- query: write pytest cases covering edge cases for my parser
+  relevant: {test-generation: 2}
+- query: increase coverage, I have almost no tests
+  relevant: {test-generation: 2}
+- query: are my REST endpoints named consistently and versioned properly
+  relevant: {api-design-review: 2}
+- query: review our OpenAPI spec before we publish it to partners
+  relevant: {api-design-review: 2}
+- query: this postgres report takes 30 seconds to load
+  relevant: {sql-optimization: 2}
+- query: which indexes should I add to speed up these joins
+  relevant: {sql-optimization: 2}
+- query: clean up this messy 300 line function without changing behavior
+  relevant: {refactoring-assistant: 2, code-review: 1}
+- query: remove duplicated logic and simplify nested if statements
+  relevant: {refactoring-assistant: 2}
+- query: why does my app crash with a KeyError on startup
+  relevant: {debugging-assistant: 2}
+- query: help me make sense of this stack trace from production
+  relevant: {debugging-assistant: 2}
+- query: tests pass locally but fail in CI intermittently, find the root cause
+  relevant: {debugging-assistant: 2, test-generation: 1}
+- query: Find skills that can help me build a RAG pipeline
+  relevant: {rag-pipeline-design: 2}
+- query: design a chatbot that answers questions over our internal PDFs
+  relevant: {rag-pipeline-design: 2}
+- query: choose a chunking strategy and vector database for semantic search
+  relevant: {rag-pipeline-design: 2}
+- query: combine code review, test generation and documentation into one workflow
+  relevant: {code-review: 2, test-generation: 2, documentation-generator: 2}
